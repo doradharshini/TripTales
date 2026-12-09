@@ -1,0 +1,107 @@
+package com.triptales.triptales_backend;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+import com.triptales.TriptalesBackendApplication;
+
+@SpringBootTest(classes = TriptalesBackendApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+class ApiFlowTests {
+
+    @LocalServerPort
+    int port;
+
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    private HttpResponse<String> call(String method, String path, String json) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json");
+        b.method(method, json == null
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(json));
+        return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String q(String v) {
+        return URLEncoder.encode(v, StandardCharsets.UTF_8);
+    }
+
+    private static long idOf(String json) {
+        var m = java.util.regex.Pattern.compile("\"id\":(\\d+)").matcher(json);
+        assertTrue(m.find(), json);
+        return Long.parseLong(m.group(1));
+    }
+
+    private String trip(String name, String dest, LocalDate start, LocalDate end) {
+        return "{\"tripName\":\"" + name + "\",\"destination\":\"" + dest + "\",\"startDate\":\"" + start
+                + "\",\"endDate\":\"" + end + "\",\"budget\":5000}";
+    }
+
+    @Test
+    void tripsFiltersExpensesAndCascadeDelete() throws Exception {
+        LocalDate today = LocalDate.now();
+
+        // validation -> 400 JSON
+        assertEquals(400, call("POST", "/api/trips", "{\"tripName\":\"\"}").statusCode());
+        assertEquals(400, call("POST", "/api/trips",
+                trip("Bad", "X", today.plusDays(5), today.plusDays(1))).statusCode());
+
+        // status is derived from dates
+        var upcoming = call("POST", "/api/trips", trip("Goa Beach", "Goa", today.plusDays(10), today.plusDays(14)));
+        var ongoing = call("POST", "/api/trips", trip("Ooty Hills", "Ooty", today.minusDays(1), today.plusDays(2)));
+        var done = call("POST", "/api/trips", trip("Old Delhi", "Delhi", today.minusDays(20), today.minusDays(15)));
+        assertEquals(201, upcoming.statusCode());
+        assertTrue(upcoming.body().contains("\"status\":\"Upcoming\""));
+        assertTrue(ongoing.body().contains("\"status\":\"Ongoing\""));
+        assertTrue(done.body().contains("\"status\":\"Completed\""));
+
+        // filters
+        String completed = call("GET", "/api/trips?status=Completed", null).body();
+        assertTrue(completed.contains("Old Delhi") && !completed.contains("Goa Beach"));
+        String searched = call("GET", "/api/trips?search=" + q("ooty"), null).body();
+        assertTrue(searched.contains("Ooty Hills") && !searched.contains("Old Delhi"));
+
+        // itinerary + expenses on a trip
+        long tripId = idOf(upcoming.body());
+        assertEquals(201, call("POST", "/api/trips/" + tripId + "/itinerary",
+                "{\"dayNumber\":1,\"title\":\"Beach walk\",\"startTime\":\"09:00\"}").statusCode());
+        assertEquals(400, call("POST", "/api/trips/" + tripId + "/itinerary",
+                "{\"dayNumber\":0,\"title\":\"\"}").statusCode());
+        var expense = call("POST", "/api/trips/" + tripId + "/expenses",
+                "{\"title\":\"Hotel\",\"category\":\"Stay\",\"amount\":1200}");
+        assertEquals(201, expense.statusCode());
+        assertTrue(call("GET", "/api/trips/" + tripId + "/expenses", null).body().contains("Hotel"));
+        assertEquals(400, call("POST", "/api/trips/" + tripId + "/expenses",
+                "{\"title\":\"Free\",\"amount\":-5}").statusCode());
+
+        // journal / memory / timeline filters
+        assertEquals(201, call("POST", "/api/journal",
+                "{\"title\":\"Sunrise\",\"date\":\"" + today + "\",\"location\":\"Goa\",\"mood\":\"Happy\",\"description\":\"Lovely\"}").statusCode());
+        assertTrue(call("GET", "/api/journal?search=sunrise", null).body().contains("Sunrise"));
+        assertEquals("[]", call("GET", "/api/journal?mood=Tired", null).body());
+        assertEquals(201, call("POST", "/api/memories",
+                "{\"image\":\"data:image/png;base64,AAAA\",\"title\":\"Shore\",\"location\":\"Goa\",\"date\":\"" + today + "\"}").statusCode());
+        assertTrue(call("GET", "/api/memories?search=shore", null).body().contains("Shore"));
+        String tl = call("GET", "/api/timeline?type=journal", null).body();
+        assertTrue(tl.contains("Sunrise") && !tl.contains("Beach walk"));
+        assertTrue(call("GET", "/api/timeline?search=beach", null).body().contains("Beach walk"));
+
+        // deleting the trip must remove its children, not fail on foreign keys
+        assertEquals(204, call("DELETE", "/api/trips/" + tripId, null).statusCode());
+        assertEquals(404, call("GET", "/api/trips/" + tripId, null).statusCode());
+        assertEquals(404, call("DELETE", "/api/trips/" + tripId, null).statusCode());
+    }
+}

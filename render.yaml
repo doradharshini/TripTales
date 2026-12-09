@@ -1,0 +1,16 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploys the whole app (UI + API) as one free Docker web service.
+# The database is a free Neon Postgres - paste its credentials when Render asks.
+services:
+  - type: web
+    name: triptales
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/trips
+    envVars:
+      - key: DB_URL
+        sync: false        # jdbc:postgresql://HOST/DBNAME?sslmode=require
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

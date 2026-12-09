@@ -1,0 +1,249 @@
+/* ==========================================================================
+   TripTales "pastel diary" theme
+   Loaded last; selectors are prefixed with .app-shell so they win over the
+   per-page stylesheets that load lazily afterwards.
+   ========================================================================== */
+
+:root { --tape: repeating-linear-gradient(45deg, rgba(255,176,203,.85) 0 7px, rgba(255,222,234,.85) 7px 14px); }
+
+body { background: #fff1f6; }
+
+.app-shell {
+  background-color: #fff1f6;
+  background-image:
+    radial-gradient(circle at 1.5px 1.5px, rgba(240,120,160,.22) 1.5px, transparent 1.6px);
+  background-size: 24px 24px;
+  position: relative;
+}
+/* corner stickers */
+.app-shell::before, .app-shell::after { position: fixed; z-index: 0; pointer-events: none; font-size: 64px; }
+.app-shell::before { content: "✿"; right: 18px; bottom: 70px; color: rgba(240,109,154,.2); transform: rotate(14deg); }
+.app-shell::after { content: "♡"; left: 14px; bottom: 36px; color: rgba(138,103,212,.2); transform: rotate(-12deg); }
+.app-shell .internal-content { position: relative; z-index: 1; }
+
+/* ---------- navbar: pink bar with a scalloped lace edge ---------- */
+.app-shell .navbar--solid { background: rgba(255,241,246,.94); border-bottom: 0; box-shadow: 0 6px 18px rgba(217,71,127,.1); }
+.app-shell .navbar--solid::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; pointer-events: none;
+  background: radial-gradient(circle at 9px 0, rgba(255,241,246,.94) 8px, transparent 9px) 0 0 / 18px 10px repeat-x;
+}
+.app-shell .navbar__logo { font-family: var(--script); font-size: 30px; font-weight: 700; letter-spacing: 0; color: var(--green); }
+.app-shell .navbar__mark { font-size: 24px; display: inline-block; animation: bow-wiggle 4s ease-in-out infinite; }
+@keyframes bow-wiggle { 0%,90%,100% { transform: rotate(0); } 93% { transform: rotate(-12deg); } 96% { transform: rotate(10deg); } }
+.app-shell .navbar__link { font-size: 13px; }
+.app-shell .navbar__link--active, .app-shell .navbar__link:hover { color: var(--green); border-color: var(--green); }
+.app-shell .navbar__search { color: var(--green); }
+.app-shell .navbar__menu { color: var(--green); }
+@media (max-width: 720px) { .app-shell .navbar__links { background: #fff1f6; } .app-shell .navbar__link { border-color: var(--line); } }
+
+/* ---------- buttons: soft gradient pills ---------- */
+.app-shell .navbar__new,
+.app-shell .internal-content :is(.primary-button, .my-trips-page__create, .home-hero__button, .create-trip-form__submit, .dashboard-form button) {
+  border: 0; border-radius: 999px; color: #fff; font-weight: 700;
+  background: linear-gradient(135deg, #f77aa8, #d9477f);
+  box-shadow: 0 6px 16px rgba(217,71,127,.28);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s;
+}
+.app-shell .navbar__new:hover,
+.app-shell .internal-content :is(.primary-button, .my-trips-page__create, .home-hero__button, .create-trip-form__submit):hover {
+  transform: translateY(-2px); box-shadow: 0 10px 22px rgba(217,71,127,.34); filter: brightness(1.04);
+}
+.app-shell .internal-content :is(.secondary-button, .home-hero__secondary, .create-trip-form__cancel, .ghost-button, .retry-button) {
+  border: 1.5px solid #f3a9c4; border-radius: 999px; background: rgba(255,255,255,.85); color: var(--green-dark); font-weight: 700;
+}
+.app-shell .internal-content :is(.secondary-button, .ghost-button, .retry-button):hover { background: var(--mint); }
+.app-shell .internal-content .danger-button, .app-shell .internal-content .journal-delete, .app-shell .internal-content .timeline-delete { color: #c2386a; }
+
+/* ---------- inputs ---------- */
+.app-shell .internal-content :is(input, textarea, select) { border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.app-shell .internal-content :is(input, textarea, select):focus { outline: none; border-color: #f06d9a; box-shadow: 0 0 0 4px rgba(240,109,154,.16); }
+.app-shell .internal-content ::placeholder { color: #c9a5b7; }
+
+/* ---------- headings & ribbon labels ---------- */
+.app-shell .internal-content :is(h1) { font-family: var(--script); font-weight: 700; letter-spacing: 0; color: var(--green-dark); }
+.app-shell .internal-content :is(h2, h3) { font-family: "Playfair Display", Georgia, serif; color: var(--ink); }
+.app-shell .internal-content :is(.my-trips-page, .journal-page, .memorygram-page, .timeline-page, .create-trip-page) h1 { font-size: clamp(46px, 6vw, 70px); line-height: 1.05; }
+.app-shell .internal-content :is(.my-trips-page, .journal-page, .memorygram-page, .timeline-page, .create-trip-page) h1::after { content: " ♡"; font-size: .45em; color: #f06d9a; vertical-align: super; }
+
+.app-shell .internal-content :is(
+  .my-trips-page__eyebrow, .create-trip-page__eyebrow, .journal-header > div > span, .memorygram-header > div > span,
+  .timeline-header > div:first-child > span, .home-hero__eyebrow, .home-section-heading > span, .home-inspiration__copy > span,
+  .panel-label, .journal-form-heading > span, .memory-form-header > span, .journal-section-heading span:first-child,
+  .memory-section-heading span:first-child) {
+  display: inline-block; padding: 5px 20px; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .16em;
+  background: linear-gradient(135deg, #f77aa8, #d9477f);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+}
+.app-shell .internal-content :is(.panel-label, .journal-section-heading span:first-child, .memory-section-heading span:first-child) {
+  background: linear-gradient(135deg, #b79ae6, #8a67d4);
+}
+
+/* ---------- paper panels: stitched edge ---------- */
+.app-shell .internal-content :is(
+  .trip-panel, .journal-detail-panel, .journal-list-panel, .journal-form-section, .memory-form-section, .memories-section,
+  .create-trip-form, .search-toolbar, .timeline-story-card, .empty-timeline, .budget-card, .status-message, .my-trips-stat,
+  .timeline-header__count, .trip-summary-card, .trip-tabs, .home-story-card, .dashboard-panel) {
+  position: relative; border: 0; border-radius: 18px; background: var(--paper);
+  box-shadow: 0 8px 24px rgba(217,71,127,.1), inset 0 0 0 1.5px rgba(246,202,219,.9);
+}
+.app-shell .internal-content :is(.trip-panel, .journal-detail-panel, .journal-form-section, .memory-form-section, .memories-section, .create-trip-form, .empty-timeline)::before {
+  content: ""; position: absolute; inset: 7px; border: 1.5px dashed #f7b8d0; border-radius: 13px; pointer-events: none;
+}
+.app-shell .internal-content .trip-description, .app-shell .internal-content .budget-card, .app-shell .internal-content .create-trip-preview__note { background: #ffeaf2; border-radius: 14px; }
+.app-shell .internal-content .create-trip-preview__note { font-family: var(--hand); font-size: 22px; color: var(--green-dark); }
+.app-shell .internal-content .status-message { color: var(--muted); }
+.app-shell .internal-content .status-message--error, .app-shell .internal-content .inline-error { background: #fff0f0; color: #b83a56; box-shadow: inset 0 0 0 1.5px #f3b4c0; }
+
+/* stats / summary tiles */
+.app-shell .internal-content :is(.my-trips-stat strong, .trip-summary-card strong, .timeline-header__count strong) { font-family: var(--script); font-size: 30px; color: var(--green); }
+.app-shell .internal-content .trip-summary-card strong { font-size: 18px; font-family: "Playfair Display", serif; }
+.app-shell .internal-content .my-trips-stat:nth-child(2n) { background: #f6efff; }
+.app-shell .internal-content .my-trips-stat:nth-child(3n) { background: #fff3ea; }
+
+/* ---------- chips / tabs / filters ---------- */
+.app-shell .internal-content :is(.chip-row button, .my-trips-filter button, .timeline-controls button) { border-radius: 999px; }
+.app-shell .internal-content :is(.chip-row button.active, .my-trips-filter button.active, .timeline-controls button.active, .timeline-controls button:hover, .trip-tabs button.active) {
+  background: linear-gradient(135deg, #f77aa8, #d9477f); color: #fff; box-shadow: 0 4px 12px rgba(217,71,127,.25);
+}
+.app-shell .internal-content .trip-tabs { padding: 6px; gap: 6px; border-radius: 999px; }
+.app-shell .internal-content .trip-tabs button { border-radius: 999px; }
+.app-shell .internal-content .trip-tabs button em { background: #fff; color: var(--green); }
+.app-shell .internal-content .trip-tabs button:not(.active) em { background: var(--green); color: #fff; }
+
+/* ---------- Pinterest-style masonry: trips ---------- */
+.app-shell .internal-content .my-trips-grid { display: block; columns: 3 260px; column-gap: 26px; padding-top: 14px; }
+.app-shell .internal-content .my-trips-card {
+  position: relative; display: block; break-inside: avoid; margin: 0 0 30px; padding: 12px 12px 6px; overflow: visible;
+  border: 0; border-radius: 6px; background: #fff; box-shadow: 0 10px 26px rgba(120,40,80,.16);
+  transform: rotate(-1.4deg); transition: transform .25s ease, box-shadow .25s ease;
+}
+.app-shell .internal-content .my-trips-card:nth-child(2n) { transform: rotate(1.2deg); }
+.app-shell .internal-content .my-trips-card:nth-child(3n) { transform: rotate(-.5deg); }
+.app-shell .internal-content .my-trips-card:hover { transform: rotate(0) translateY(-6px) scale(1.02); box-shadow: 0 18px 36px rgba(217,71,127,.28); }
+.app-shell .internal-content .my-trips-card::before, .app-shell .internal-content .memory-card::before, .app-shell .internal-content .create-trip-preview::before, .app-shell .internal-content .home-hero__photo::before {
+  content: ""; position: absolute; top: -13px; left: 50%; width: 92px; height: 26px; margin-left: -46px;
+  background: var(--tape); transform: rotate(-3deg); box-shadow: 0 2px 4px rgba(0,0,0,.08); z-index: 2;
+}
+.app-shell .internal-content .my-trips-card:nth-child(2n)::before { transform: rotate(4deg); background: repeating-linear-gradient(45deg, rgba(190,165,235,.8) 0 7px, rgba(228,216,250,.8) 7px 14px); }
+.app-shell .internal-content .my-trips-card:nth-child(3n)::before { background: repeating-linear-gradient(-45deg, rgba(255,200,160,.85) 0 7px, rgba(255,230,210,.85) 7px 14px); }
+.app-shell .internal-content .my-trips-card__image { height: 190px; border-radius: 3px; }
+.app-shell .internal-content .my-trips-card:nth-child(3n+2) .my-trips-card__image { height: 250px; }
+.app-shell .internal-content .my-trips-card:nth-child(3n) .my-trips-card__image { height: 160px; }
+.app-shell .internal-content .my-trips-card__body { padding: 14px 6px 10px; }
+.app-shell .internal-content .my-trips-card__body h2 { font-family: var(--script); font-size: 28px; line-height: 1.1; color: var(--green-dark); }
+.app-shell .internal-content :is(.my-trips-card__status, .dashboard-trip__status) { border-radius: 999px; background: #ffe1ec; color: var(--green-dark); }
+.app-shell .internal-content .my-trips-card__status--ongoing { background: #fff0d9; color: #a2611a; }
+.app-shell .internal-content .my-trips-card__status--completed { background: #ece3fb; color: #5f43a8; }
+.app-shell .internal-content .my-trips-card__link { color: var(--green); }
+
+/* ---------- MemoryGram: true masonry of polaroids ---------- */
+.app-shell .internal-content .memory-grid { display: block; columns: 3 240px; column-gap: 24px; padding-top: 12px; }
+.app-shell .internal-content .memory-card {
+  position: relative; display: inline-block; width: 100%; break-inside: avoid; margin: 0 0 28px; padding: 10px 10px 4px;
+  overflow: visible; border: 0; border-radius: 4px; background: #fff; box-shadow: 0 10px 24px rgba(120,40,80,.16);
+  transform: rotate(-1.2deg); transition: transform .25s ease, box-shadow .25s ease;
+}
+.app-shell .internal-content .memory-card:nth-child(2n) { transform: rotate(1.3deg); }
+.app-shell .internal-content .memory-card:nth-child(3n) { transform: rotate(-.4deg); }
+.app-shell .internal-content .memory-card:hover { transform: rotate(0) scale(1.03); z-index: 3; box-shadow: 0 18px 36px rgba(217,71,127,.28); }
+.app-shell .internal-content .memory-card:nth-child(2n)::before { transform: rotate(4deg); background: repeating-linear-gradient(45deg, rgba(190,165,235,.8) 0 7px, rgba(228,216,250,.8) 7px 14px); }
+.app-shell .internal-content .memory-image { height: auto; }
+.app-shell .internal-content .memory-image img { display: block; width: 100%; height: auto; min-height: 120px; max-height: 420px; border-radius: 2px; object-fit: cover; }
+.app-shell .internal-content .memory-location { border-radius: 999px; background: rgba(255,255,255,.95); color: var(--green-dark); }
+.app-shell .internal-content .delete-memory { width: 26px; height: 26px; color: var(--green); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.app-shell .internal-content .memory-content { padding: 10px 6px 8px; }
+.app-shell .internal-content .memory-content h3 { font-family: var(--script); font-size: 26px; line-height: 1.1; color: var(--green-dark); }
+.app-shell .internal-content .memory-content p { font-family: var(--hand); font-size: 17px; line-height: 1.3; color: #7b5a6c; }
+.app-shell .internal-content .memory-upload, .app-shell .internal-content .upload-box { border: 2px dashed #f3a9c4; border-radius: 16px; background: #fff0f6; }
+.app-shell .internal-content .memories-section { padding: 26px; }
+
+/* ---------- Journal: notebook lines ---------- */
+.app-shell .internal-content .journal-card { border: 0; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .2s, box-shadow .2s; }
+.app-shell .internal-content .journal-card:hover { transform: translateX(4px); }
+.app-shell .internal-content .journal-card--active { background: #ffeaf2; box-shadow: inset 0 0 0 2px #f06d9a; }
+.app-shell .internal-content .journal-card__image, .app-shell .internal-content .journal-detail-panel__image { border-radius: 12px; }
+.app-shell .internal-content .journal-detail-panel__body h2 { font-family: var(--script); font-size: 38px; color: var(--green-dark); }
+.app-shell .internal-content .journal-detail-panel__body > p:not(.journal-detail-panel__mood):not(.journal-detail-panel__meta) {
+  font-family: var(--hand); font-size: 21px; line-height: 32px; color: #5d3d4f;
+  background-image: repeating-linear-gradient(transparent 0 31px, #f7cddd 31px 32px);
+}
+.app-shell .internal-content .journal-detail-panel__mood { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #ffe1ec; }
+
+/* ---------- Timeline ---------- */
+.app-shell .internal-content .timeline-story-item__rail::before { width: 0; background: none; border-left: 2px dashed #f3a9c4; }
+.app-shell .internal-content .timeline-story-item__dot { border-color: #fff1f6; background: linear-gradient(135deg, #f77aa8, #d9477f); box-shadow: 0 4px 10px rgba(217,71,127,.3); }
+.app-shell .internal-content .timeline-story-item__dot--journal { background: linear-gradient(135deg, #c8aef0, #8a67d4); }
+.app-shell .internal-content .timeline-story-item__dot--memory { background: linear-gradient(135deg, #ffc9a3, #ff9a6e); }
+.app-shell .internal-content .timeline-story-item__date strong { font-family: var(--hand); font-size: 20px; color: var(--green-dark); }
+.app-shell .internal-content .timeline-story-card h2 { font-family: var(--script); font-size: 28px; color: var(--green-dark); }
+.app-shell .internal-content .timeline-story-card img { border: 5px solid #fff; border-radius: 3px; box-shadow: 0 5px 14px rgba(120,40,80,.18); transform: rotate(2deg); }
+.app-shell .internal-content .timeline-story-card__type { color: var(--coral); }
+
+/* ---------- Trip details ---------- */
+.app-shell .internal-content .trip-hero {
+  border-radius: 0 0 36px 36px;
+  background: linear-gradient(110deg, rgba(168,42,94,.62), rgba(247,122,168,.12)),
+    url("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1800&q=80") center/cover;
+}
+.app-shell .internal-content .trip-hero h1 { font-family: var(--script); color: #fff; text-shadow: 0 3px 14px rgba(120,20,70,.35); font-size: clamp(46px, 6vw, 72px); }
+.app-shell .internal-content :is(.trip-hero-meta, .trip-back-link) { color: #ffeaf3; }
+.app-shell .internal-content .trip-status-badge { background: rgba(255,255,255,.9); color: var(--green-dark); }
+.app-shell .internal-content .hero-action { border-radius: 999px; }
+.app-shell .internal-content .day-number { background: linear-gradient(135deg, #f77aa8, #d9477f); box-shadow: 0 4px 10px rgba(217,71,127,.3); }
+.app-shell .internal-content .activity-dot { background: #f06d9a; box-shadow: 0 0 0 4px #ffe1ec; }
+.app-shell .internal-content .itinerary-day, .app-shell .internal-content .expense-list li { border-color: #f9d7e4; border-bottom-style: dashed; }
+.app-shell .internal-content .budget-bar { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.app-shell .internal-content .budget-bar__fill { background: linear-gradient(90deg, #f77aa8, #d9477f); }
+.app-shell .internal-content .budget-bar__fill--over { background: linear-gradient(90deg, #f0a0a0, #c4503a); }
+.app-shell .internal-content .category-chips span { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.app-shell .internal-content .row-delete:hover { background: #ffe1ec; color: var(--green); }
+.app-shell .internal-content :is(.modal-backdrop, .confirm-backdrop) { background: rgba(110,30,70,.38); backdrop-filter: blur(3px); }
+.app-shell .internal-content :is(.activity-modal, .confirm-card) { border-radius: 22px; box-shadow: 0 24px 60px rgba(110,30,70,.35), inset 0 0 0 1.5px var(--line); }
+.confirm-backdrop { background: rgba(110,30,70,.38); backdrop-filter: blur(3px); }
+.confirm-card { border-radius: 22px; }
+.confirm-card h2 { font-family: var(--script) !important; font-size: 30px !important; color: var(--green-dark); }
+
+/* ---------- Create trip ---------- */
+.app-shell .internal-content .create-trip-preview { position: relative; border: 0; border-radius: 6px; padding: 12px; background: #fff; box-shadow: 0 12px 30px rgba(120,40,80,.18); transform: rotate(1.5deg); overflow: visible; }
+.app-shell .internal-content .create-trip-preview__image { border-radius: 3px; }
+.app-shell .internal-content .create-trip-preview__body h2 { font-family: var(--script); font-size: 32px; color: var(--green-dark); }
+.app-shell .internal-content .create-trip-form__error { color: #b83a56; }
+
+/* ---------- Home ---------- */
+.app-shell .internal-content :is(.home-page, .my-trips-page, .journal-page, .memorygram-page, .timeline-page, .create-trip-page, .trip-details-page) { background: transparent; }
+.app-shell .internal-content .home-hero::after { background: linear-gradient(180deg, rgba(255,225,238,.5), rgba(255,150,195,.55)); }
+.app-shell .internal-content .home-hero__title { color: #fff; font-family: var(--script); font-size: clamp(64px, 9vw, 112px); letter-spacing: 0; text-shadow: 0 4px 18px rgba(168,42,94,.45); }
+.app-shell .internal-content .home-hero__subtitle, .app-shell .internal-content .home-hero__note { font-family: var(--hand); font-size: clamp(24px, 2.6vw, 34px); color: #fff; text-shadow: 0 2px 10px rgba(168,42,94,.4); }
+.app-shell .internal-content .home-hero__note { font-size: 26px; }
+.app-shell .internal-content .home-hero__features span { color: #fff; }
+.app-shell .internal-content .home-hero__features b { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; background: rgba(255,255,255,.85); color: var(--green); box-shadow: 0 4px 12px rgba(168,42,94,.25); }
+.app-shell .internal-content .home-hero__photo { position: relative; padding: 11px 11px 38px; border-radius: 4px; }
+.app-shell .internal-content .home-story-section { background: transparent; }
+.app-shell .internal-content .home-story-card { overflow: visible; }
+.app-shell .internal-content .home-story-card--plan { background: #ffe3ee; }
+.app-shell .internal-content .home-story-card--write { background: #ece3fb; }
+.app-shell .internal-content .home-story-card--keep { background: #ffeadb; }
+.app-shell .internal-content .home-story-card:nth-child(1) { transform: rotate(-1.5deg); }
+.app-shell .internal-content .home-story-card:nth-child(3) { transform: rotate(1.5deg); }
+.app-shell .internal-content .home-story-card::before { content: ""; position: absolute; top: -12px; left: 50%; width: 84px; height: 24px; margin-left: -42px; background: var(--tape); transform: rotate(-3deg); }
+.app-shell .internal-content .home-story-card h3 { font-family: var(--script); font-size: 34px; color: var(--green-dark); }
+.app-shell .internal-content .home-story-card__icon { color: var(--green); }
+.app-shell .internal-content .home-section-heading h2, .app-shell .internal-content .home-inspiration__copy h2 { font-family: var(--script); font-size: clamp(36px, 5vw, 56px); color: var(--green-dark); }
+.app-shell .internal-content .home-inspiration { background: transparent; }
+.app-shell .internal-content .home-inspiration__image { border: 10px solid #fff; border-radius: 6px; box-shadow: 0 14px 34px rgba(120,40,80,.2); transform: rotate(-1.5deg); }
+.app-shell .internal-content :is(.home-story-card a, .home-inspiration__copy a) { color: var(--green); }
+
+/* ---------- skeletons, toasts ---------- */
+.skeleton { background: linear-gradient(90deg, #ffe6ef 25%, #fff6fa 50%, #ffe6ef 75%); background-size: 200% 100%; border-radius: 16px; }
+.toast { background: linear-gradient(135deg, #e0588a, #a82a5e); border-radius: 999px; padding: 12px 20px; }
+.toast--error { background: linear-gradient(135deg, #d6556b, #9c2a44); }
+
+@media (max-width: 800px) {
+  .app-shell .internal-content .my-trips-grid { columns: 2 200px; }
+  .app-shell .internal-content .memory-grid { columns: 2 160px; }
+}
+@media (max-width: 520px) {
+  .app-shell .internal-content .my-trips-grid, .app-shell .internal-content .memory-grid { columns: 1; }
+  .app-shell::before, .app-shell::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-shell .navbar__mark { animation: none; } }
