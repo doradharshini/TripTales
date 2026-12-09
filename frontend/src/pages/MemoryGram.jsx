@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { createMemory, deleteMemory, getMemories } from "../services/tripApi";
+import { createMemory, deleteMemory, getMemories, setMemoryFavorite } from "../services/tripApi";
+import { compressImage } from "../lib/image";
+import FavoriteButton from "../components/FavoriteButton";
+import EmptyState from "../components/EmptyState";
 import { useApiData, useDebouncedValue } from "../hooks/useApiData";
 import { useToast } from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -7,35 +10,26 @@ import { ErrorState, SkeletonGrid } from "../components/LoadState";
 import "./Journal.css"; // shared page/header layout
 import "./MemoryGram.css";
 
-const newMemory = () => ({ image: "", title: "", location: "", date: new Date().toISOString().slice(0, 10), description: "" });
-
-/** Shrinks a photo to max 1280px JPEG so uploads are fast and fit in the database. */
-function compressImage(file, maxSize = 1280, quality = 0.8) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", quality));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file isn't a readable image.")); };
-    img.src = url;
-  });
-}
+const STICKERS = ["", "🎀", "🌸", "☁️", "⭐", "💌", "🦋", "🍓", "✨"];
+const FILTERS = [
+  { id: "", label: "Original" },
+  { id: "pastel", label: "Pastel" },
+  { id: "dreamy", label: "Dreamy" },
+  { id: "warm", label: "Warm" },
+  { id: "film", label: "Film" },
+  { id: "bw", label: "B&W" },
+];
+const newMemory = () => ({ image: "", title: "", location: "", date: new Date().toISOString().slice(0, 10), description: "", sticker: "", imageFilter: "" });
 
 function MemoryGram() {
   const toast = useToast();
   const [search, setSearch] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const debouncedSearch = useDebouncedValue(search, 300);
 
   const { data: memories, setData: setMemories, error, isLoading, isRefreshing, reload } = useApiData(
-    (signal) => getMemories({ search: debouncedSearch }, signal),
-    [debouncedSearch],
+    (signal) => getMemories({ search: debouncedSearch, favorite: favoritesOnly ? "true" : "" }, signal),
+    [debouncedSearch, favoritesOnly],
   );
 
   const [form, setForm] = useState(newMemory);
@@ -89,6 +83,18 @@ function MemoryGram() {
     }
   };
 
+  const toggleFavorite = async (memory) => {
+    const next = !memory.favorite;
+    setMemories((current) => current.map((item) => (item.id === memory.id ? { ...item, favorite: next } : item)));
+    try {
+      await setMemoryFavorite(memory.id, next);
+      if (favoritesOnly && !next) reload();
+    } catch (favError) {
+      setMemories((current) => current.map((item) => (item.id === memory.id ? { ...item, favorite: memory.favorite } : item)));
+      toast(favError.message, "error");
+    }
+  };
+
   const confirmDelete = async () => {
     try {
       setIsDeleting(true);
@@ -113,7 +119,7 @@ function MemoryGram() {
           <form className="memory-form" onSubmit={handleSubmit} noValidate>
             <div className="memory-upload">
               {form.image ? (
-                <div className="memory-preview"><img src={form.image} alt="Memory preview" /><label className="change-photo" htmlFor="memory-file">Change photo<input id="memory-file" type="file" accept="image/*" onChange={handleImageChange} /></label></div>
+                <div className="memory-preview"><img className={`img-filter img-filter--${form.imageFilter || "none"}`} src={form.image} alt="Memory preview" /><label className="change-photo" htmlFor="memory-file">Change photo<input id="memory-file" type="file" accept="image/*" onChange={handleImageChange} /></label></div>
               ) : (
                 <label className="upload-box" htmlFor="memory-file"><strong>{isProcessingImage ? "Preparing photo..." : "＋ Add your photo"}</strong><span>Choose an image from your device</span><input id="memory-file" type="file" accept="image/*" onChange={handleImageChange} /></label>
               )}
@@ -123,6 +129,20 @@ function MemoryGram() {
               <div className="memory-two-column">
                 <div className="form-group"><label htmlFor="memory-location">Location *</label><input id="memory-location" name="location" value={form.location} onChange={handleChange} placeholder="Ooty" /></div>
                 <div className="form-group"><label htmlFor="memory-date">Date *</label><input id="memory-date" type="date" name="date" value={form.date} onChange={handleChange} /></div>
+              </div>
+              {form.image && (
+                <div className="form-group">
+                  <span className="field-label">Photo filter</span>
+                  <div className="pick-row" role="radiogroup" aria-label="Photo filter">
+                    {FILTERS.map((f) => <button key={f.id || "none"} type="button" role="radio" aria-checked={form.imageFilter === f.id} className={form.imageFilter === f.id ? "active" : ""} onClick={() => setForm((c) => ({ ...c, imageFilter: f.id }))}>{f.label}</button>)}
+                  </div>
+                </div>
+              )}
+              <div className="form-group">
+                <span className="field-label">Sticker</span>
+                <div className="pick-row pick-row--stickers" role="radiogroup" aria-label="Sticker">
+                  {STICKERS.map((s) => <button key={s || "none"} type="button" role="radio" aria-checked={form.sticker === s} className={form.sticker === s ? "active" : ""} onClick={() => setForm((c) => ({ ...c, sticker: s }))}>{s || "None"}</button>)}
+                </div>
               </div>
               <div className="form-group"><label htmlFor="memory-description">Your story</label><textarea id="memory-description" name="description" rows="5" value={form.description} onChange={handleChange} placeholder="What happened in this moment?" /></div>
               {formError && <p className="status-message status-message--error" role="alert">{formError}</p>}
@@ -134,6 +154,7 @@ function MemoryGram() {
 
       <section className="search-toolbar">
         <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search memories by title, place or story..." aria-label="Search memories" />
+        <button type="button" className={`fav-filter ${favoritesOnly ? "fav-filter--on" : ""}`} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((f) => !f)}>{favoritesOnly ? "♥" : "♡"} Favourites</button>
         <span className="result-count">{memories.length} {memories.length === 1 ? "memory" : "memories"}</span>
       </section>
 
@@ -143,13 +164,15 @@ function MemoryGram() {
         <section className="memories-section">
           <div className="memory-section-heading"><div><span>YOUR COLLECTION</span><h2>{debouncedSearch ? "Matching memories" : "Recent memories"}</h2></div></div>
           {memories.length === 0 ? (
-            <p className="status-message">{debouncedSearch ? "No memories match your search." : "Your story starts here. Add your first travel memory."}</p>
+            <EmptyState emoji={debouncedSearch || favoritesOnly ? "🔍" : "📸"} title={debouncedSearch || favoritesOnly ? "No memories match" : "Your story starts here"} text={debouncedSearch || favoritesOnly ? "Try a different search or clear the filter." : "Add your first travel memory — a photo, a sticker and a few words."} />
           ) : (
             <div className={`memory-grid ${isRefreshing ? "list-refreshing" : ""}`}>
               {memories.map((memory) => (
                 <article className="memory-card" key={memory.id}>
                   <div className="memory-image">
-                    <img src={memory.image} alt={memory.title} loading="lazy" />
+                    <img className={`img-filter img-filter--${memory.imageFilter || "none"}`} src={memory.image} alt={memory.title} loading="lazy" />
+                    {memory.sticker && <span className="memory-sticker" aria-hidden="true">{memory.sticker}</span>}
+                    <FavoriteButton active={memory.favorite} label={memory.title} onToggle={() => toggleFavorite(memory)} className="heart-button--photo" />
                     <span className="memory-location">📍 {memory.location}</span>
                     <button className="delete-memory" type="button" onClick={() => setToDelete(memory)} aria-label={`Delete ${memory.title}`}>×</button>
                   </div>

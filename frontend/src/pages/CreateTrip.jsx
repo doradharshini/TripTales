@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createTrip, getTripById, updateTrip } from "../services/tripApi";
 import { useToast } from "../components/Toast";
 import { ErrorState } from "../components/LoadState";
@@ -12,8 +12,13 @@ function CreateTrip() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const toast = useToast();
-  const [trip, setTrip] = useState(initialTrip);
+  const [trip, setTrip] = useState(() => ({
+    ...initialTrip,
+    destination: params.get("destination") || "",
+    description: params.get("note") || "",
+  }));
   const [isLoading, setIsLoading] = useState(isEdit);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");

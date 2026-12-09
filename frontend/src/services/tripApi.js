@@ -77,3 +77,31 @@ export const deleteMemory = (id) => request(`/memories/${id}`, { method: "DELETE
 // ---- Timeline ----
 export const getTimelineEvents = (filters, signal) => request(`/timeline${query(filters)}`, { signal });
 export const deleteTimelineEvent = (type, id) => request(`/timeline/${type}/${id}`, { method: "DELETE" });
+
+// ---- Favourites ----
+export const setTripFavorite = (id, favorite) =>
+  request(`/trips/${id}/favorite`, { method: "PATCH", body: { favorite } });
+export const setMemoryFavorite = (id, favorite) =>
+  request(`/memories/${id}/favorite`, { method: "PATCH", body: { favorite } });
+
+// ---- Packing list ----
+export const getPackingItems = (tripId, signal) => request(`/trips/${tripId}/packing`, { signal });
+export const addPackingItem = (tripId, item) =>
+  request(`/trips/${tripId}/packing`, { method: "POST", body: item });
+export const setPackingItemPacked = (tripId, id, packed) =>
+  request(`/trips/${tripId}/packing/${id}`, { method: "PATCH", body: { packed } });
+export const deletePackingItem = (tripId, id) =>
+  request(`/trips/${tripId}/packing/${id}`, { method: "DELETE" });
+
+// ---- Outfit planner (one per trip day) ----
+export const getOutfits = (tripId, signal) => request(`/trips/${tripId}/outfits`, { signal });
+export const saveOutfit = (tripId, day, outfit) =>
+  request(`/trips/${tripId}/outfits/${day}`, { method: "PUT", body: outfit });
+export const deleteOutfit = (tripId, day) =>
+  request(`/trips/${tripId}/outfits/${day}`, { method: "DELETE" });
+
+// ---- Wishlist ----
+export const getWishlist = (filters, signal) => request(`/wishlist${query(filters)}`, { signal });
+export const addWishlistItem = (item) => request("/wishlist", { method: "POST", body: item });
+export const setWishlistDone = (id, done) => request(`/wishlist/${id}`, { method: "PATCH", body: { done } });
+export const deleteWishlistItem = (id) => request(`/wishlist/${id}`, { method: "DELETE" });

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { getTrips } from "../services/tripApi";
+import { getTrips, setTripFavorite } from "../services/tripApi";
+import { tripCountdown } from "../lib/countdown";
+import { useToast } from "../components/Toast";
+import FavoriteButton from "../components/FavoriteButton";
+import EmptyState from "../components/EmptyState";
 import { useApiData, useDebouncedValue } from "../hooks/useApiData";
 import { ErrorState, SkeletonGrid } from "../components/LoadState";
 import "./MyTrips.css";
@@ -20,6 +24,8 @@ function MyTrips() {
   const [search, setSearch] = useState(params.get("search") || "");
   const status = params.get("status") || "All";
   const sort = params.get("sort") || "newest";
+  const favoritesOnly = params.get("favorite") === "1";
+  const toast = useToast();
   const debouncedSearch = useDebouncedValue(search, 300);
 
   useEffect(() => {
@@ -42,13 +48,25 @@ function MyTrips() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
-  const { data: trips, error, isLoading, isRefreshing, reload } = useApiData(
-    (signal) => getTrips({ search: debouncedSearch, status, sort }, signal),
-    [debouncedSearch, status, sort],
+  const { data: trips, setData: setTrips, error, isLoading, isRefreshing, reload } = useApiData(
+    (signal) => getTrips({ search: debouncedSearch, status, sort, favorite: favoritesOnly ? "true" : "" }, signal),
+    [debouncedSearch, status, sort, favoritesOnly],
   );
 
   const destinations = new Set(trips.map((trip) => trip.destination)).size;
-  const filtersActive = Boolean(debouncedSearch) || status !== "All";
+  const filtersActive = Boolean(debouncedSearch) || status !== "All" || favoritesOnly;
+
+  const toggleFavorite = async (trip) => {
+    const next = !trip.favorite;
+    setTrips((current) => current.map((t) => (t.id === trip.id ? { ...t, favorite: next } : t)));
+    try {
+      await setTripFavorite(trip.id, next);
+      if (favoritesOnly && !next) reload();
+    } catch (favError) {
+      setTrips((current) => current.map((t) => (t.id === trip.id ? { ...t, favorite: trip.favorite } : t)));
+      toast(favError.message, "error");
+    }
+  };
 
   return (
     <main className="my-trips-page">
@@ -71,6 +89,9 @@ function MyTrips() {
             <button className={status === option ? "active" : ""} key={option} onClick={() => updateParam("status", option, "All")} type="button">{option}</button>
           ))}
         </div>
+        <button type="button" className={`fav-filter ${favoritesOnly ? "fav-filter--on" : ""}`} aria-pressed={favoritesOnly} onClick={() => updateParam("favorite", favoritesOnly ? "" : "1", "")}>
+          {favoritesOnly ? "♥" : "♡"} Favourites
+        </button>
         <select value={sort} onChange={(event) => updateParam("sort", event.target.value, "newest")} aria-label="Sort trips">
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
@@ -82,28 +103,31 @@ function MyTrips() {
       {isLoading && <SkeletonGrid />}
       {!isLoading && error && <ErrorState message={error} onRetry={reload} />}
       {!isLoading && !error && trips.length === 0 && (
-        <div className="status-message">
-          <p>{filtersActive ? "No trips match your search." : "You haven't planned any trips yet."}</p>
+        <EmptyState emoji={filtersActive ? "🔍" : "🧳"} title={filtersActive ? "No trips match" : "No trips yet — let's plan one!"} text={filtersActive ? "Try a different search or clear the filters." : "Your first adventure is just a few clicks away."}>
           {filtersActive
             ? <button className="retry-button" type="button" onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>Clear filters</button>
-            : <Link className="my-trips-page__create" to="/create-trip">Create your first trip</Link>}
-        </div>
+            : <Link className="primary-button" to="/create-trip">Create your first trip</Link>}
+        </EmptyState>
       )}
       {!isLoading && !error && trips.length > 0 && (
         <section className={`my-trips-grid ${isRefreshing ? "list-refreshing" : ""}`}>
           {trips.map((trip, index) => (
-            <Link className="my-trips-card" key={trip.id} to={`/trip/${trip.id}`}>
-              <img className="my-trips-card__image" src={images[index % images.length]} alt="" loading="lazy" />
-              <div className="my-trips-card__body">
-                <h2>{trip.tripName}</h2>
-                <p>📍 {trip.destination}</p>
-                <p>📅 {trip.startDate} → {trip.endDate}</p>
-                <div className="my-trips-card__footer">
-                  <span className={`my-trips-card__status my-trips-card__status--${trip.status?.toLowerCase()}`}>{trip.status}</span>
-                  <span className="my-trips-card__link">View trip →</span>
+            <article className="my-trips-card" key={trip.id}>
+              <FavoriteButton active={trip.favorite} label={trip.tripName} onToggle={() => toggleFavorite(trip)} className="heart-button--card" />
+              <Link className="my-trips-card__link-area" to={`/trip/${trip.id}`}>
+                <img className="my-trips-card__image" src={images[index % images.length]} alt="" loading="lazy" />
+                <div className="my-trips-card__body">
+                  <h2>{trip.tripName}</h2>
+                  <p>📍 {trip.destination}</p>
+                  <p>📅 {trip.startDate} → {trip.endDate}</p>
+                  {tripCountdown(trip) && <p className={`countdown-chip countdown-chip--${tripCountdown(trip).kind}`}>⏳ {tripCountdown(trip).label}</p>}
+                  <div className="my-trips-card__footer">
+                    <span className={`my-trips-card__status my-trips-card__status--${trip.status?.toLowerCase()}`}>{trip.status}</span>
+                    <span className="my-trips-card__link">View trip →</span>
+                  </div>
                 </div>
-              </div>
-            </Link>
+              </Link>
+            </article>
           ))}
         </section>
       )}

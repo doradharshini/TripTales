@@ -1,10 +1,20 @@
 import { Link } from "react-router-dom";
+import { getTrips } from "../services/tripApi";
+import { useApiData } from "../hooks/useApiData";
+import { tripCountdown } from "../lib/countdown";
+import Petals from "../components/Petals";
 import "./Home.css";
 
 function Home() {
+  // "Next up" banner: the trip happening now, otherwise the soonest upcoming one
+  const { data: trips } = useApiData((signal) => getTrips({ sort: "start" }, signal), []);
+  const next = trips.find((t) => t.status === "Ongoing") || trips.find((t) => t.status === "Upcoming");
+  const countdown = next && tripCountdown(next);
+
   return (
     <main className="home-page">
       <section className="home-hero">
+        <Petals />
         <div className="home-hero__copy">
           <span className="home-hero__eyebrow">YOUR TRIPS. YOUR STORIES.</span>
           <h1 className="home-hero__title">TripTales</h1>
@@ -16,6 +26,13 @@ function Home() {
             <span><b>▣</b>Capture</span>
             <span><b>⌁</b>Relive</span>
           </div>
+          {next && countdown && (
+            <Link className="home-next-trip" to={`/trip/${next.id}`}>
+              <span className="home-next-trip__label">{countdown.kind === "ongoing" ? "HAPPENING NOW" : "NEXT UP"}</span>
+              <strong>{next.tripName}</strong>
+              <span>📍 {next.destination} · ⏳ {countdown.label}</span>
+            </Link>
+          )}
           <div className="home-hero__actions">
             <Link className="home-hero__button" to="/create-trip">Start a New Journey <span>→</span></Link>
             <Link className="home-hero__secondary" to="/trips">View My Trips</Link>

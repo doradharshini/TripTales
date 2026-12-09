@@ -4,6 +4,7 @@ import { useApiData, useDebouncedValue } from "../hooks/useApiData";
 import { useToast } from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { ErrorState, SkeletonRows } from "../components/LoadState";
+import EmptyState from "../components/EmptyState";
 import "./Timeline.css";
 
 const eventImages = {
@@ -72,7 +73,7 @@ function Timeline() {
       {isLoading && <SkeletonRows />}
       {!isLoading && error && <ErrorState message={error} onRetry={reload} />}
       {!isLoading && !error && events.length === 0 && (
-        <div className="empty-timeline"><span>◌</span><h2>{filtersActive ? "No moments match" : "No moments here yet"}</h2><p>{filtersActive ? "Try a different search or date range." : "Add a trip activity, journal entry or memory and it will appear in your story."}</p></div>
+        <div className="empty-timeline"><EmptyState emoji={filtersActive ? "🔍" : "🕰️"} title={filtersActive ? "No moments match" : "No moments here yet"} text={filtersActive ? "Try a different search or date range." : "Add a trip activity, journal entry or memory and it will appear in your story."} /></div>
       )}
       {!isLoading && !error && events.length > 0 && (
         <section className={`timeline-story-list ${isRefreshing ? "list-refreshing" : ""}`}>

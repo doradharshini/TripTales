@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.triptales.entity.Trip;
 import com.triptales.repository.ExpenseRepository;
+import com.triptales.repository.DayOutfitRepository;
 import com.triptales.repository.ItineraryItemRepository;
+import com.triptales.repository.PackingItemRepository;
 import com.triptales.repository.TripRepository;
 
 @Service
@@ -20,20 +22,27 @@ public class TripService {
     private final TripRepository tripRepository;
     private final ItineraryItemRepository itineraryItemRepository;
     private final ExpenseRepository expenseRepository;
+    private final PackingItemRepository packingItemRepository;
+    private final DayOutfitRepository dayOutfitRepository;
 
     public TripService(
             TripRepository tripRepository,
             ItineraryItemRepository itineraryItemRepository,
-            ExpenseRepository expenseRepository
+            ExpenseRepository expenseRepository,
+            PackingItemRepository packingItemRepository,
+            DayOutfitRepository dayOutfitRepository
     ) {
         this.tripRepository = tripRepository;
         this.itineraryItemRepository = itineraryItemRepository;
         this.expenseRepository = expenseRepository;
+        this.packingItemRepository = packingItemRepository;
+        this.dayOutfitRepository = dayOutfitRepository;
     }
 
     public Trip createTrip(Trip trip) {
         validateDates(trip);
         trip.setId(null);
+        trip.setFavorite(false);
         trip.setCreatedAt(LocalDateTime.now());
         return tripRepository.save(trip);
     }
@@ -43,7 +52,7 @@ public class TripService {
      * @param status Upcoming / Ongoing / Completed (blank or "All" = no filter)
      * @param sort   "newest" (default), "oldest", "start" (soonest start) or "name"
      */
-    public List<Trip> getTrips(String search, String status, String sort) {
+    public List<Trip> getTrips(String search, String status, String sort, boolean favoritesOnly) {
         String query = search == null ? "" : search.trim().toLowerCase();
         boolean filterStatus = status != null && !status.isBlank() && !status.equalsIgnoreCase("all");
 
@@ -55,6 +64,7 @@ public class TripService {
         };
 
         return tripRepository.findAll().stream()
+                .filter(t -> !favoritesOnly || t.getFavorite())
                 .filter(t -> !filterStatus || t.getStatus().equalsIgnoreCase(status))
                 .filter(t -> query.isEmpty()
                         || (t.getTripName() + " " + t.getDestination() + " "
@@ -85,6 +95,13 @@ public class TripService {
         return tripRepository.save(existingTrip);
     }
 
+    public Trip setFavorite(Long id, boolean favorite) {
+        Trip trip = tripRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Trip not found with id: " + id));
+        trip.setFavorite(favorite);
+        return tripRepository.save(trip);
+    }
+
     @Transactional
     public void deleteTrip(Long id) {
         if (!tripRepository.existsById(id)) {
@@ -93,6 +110,8 @@ public class TripService {
         // children first, otherwise the foreign keys block the delete
         itineraryItemRepository.deleteByTripId(id);
         expenseRepository.deleteByTripId(id);
+        packingItemRepository.deleteByTripId(id);
+        dayOutfitRepository.deleteByTripId(id);
         tripRepository.deleteById(id);
     }
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import ThemeSwitcher from "./ThemeSwitcher";
 import "./NavBar.css";
 
 const links = [
@@ -7,6 +8,7 @@ const links = [
   { label: "My Trips", to: "/trips" },
   { label: "Journal", to: "/journal" },
   { label: "MemoryGram", to: "/memorygram" },
+  { label: "Wishlist", to: "/wishlist" },
   { label: "Timeline", to: "/timeline" },
 ];
 
@@ -36,6 +38,7 @@ function Navbar() {
       </div>
 
       <div className="navbar__actions">
+        <ThemeSwitcher />
         <Link className="navbar__search" to="/trips?focus=search" aria-label="Search trips">⌕</Link>
         <Link className="navbar__new" to="/create-trip">+ New Trip</Link>
         <button

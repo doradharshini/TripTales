@@ -3,6 +3,7 @@ import { createJournalEntry, deleteJournalEntry, getJournalEntries } from "../se
 import { useApiData, useDebouncedValue } from "../hooks/useApiData";
 import { useToast } from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
+import EmptyState from "../components/EmptyState";
 import { ErrorState, SkeletonRows } from "../components/LoadState";
 import "./Journal.css";
 
@@ -23,6 +24,12 @@ function Journal() {
     (signal) => getJournalEntries({ search: debouncedSearch, mood }, signal),
     [debouncedSearch, mood],
   );
+
+  // all entries (unfiltered) power the mood tracker
+  const { data: allEntries, reload: reloadAll } = useApiData((signal) => getJournalEntries({}, signal), []);
+  const moodCounts = MOODS.map((m) => ({ mood: m, count: allEntries.filter((e) => e.mood === m).length }));
+  const maxMood = Math.max(1, ...moodCounts.map((m) => m.count));
+  const topMood = [...moodCounts].sort((a, b) => b.count - a.count)[0];
 
   const [selectedId, setSelectedId] = useState(null);
   const [journal, setJournal] = useState(newEntry);
@@ -54,6 +61,7 @@ function Journal() {
       setMood("All");
       setEntries((current) => [savedEntry, ...current]);
       reload();
+      reloadAll();
       setSelectedId(savedEntry.id);
       setJournal(newEntry());
       setShowForm(false);
@@ -72,6 +80,7 @@ function Journal() {
       await deleteJournalEntry(toDelete.id);
       setEntries((current) => current.filter((entry) => entry.id !== toDelete.id));
       setSelectedId(null);
+      reloadAll();
       toast("Entry deleted");
     } catch (deleteError) {
       toast(deleteError.message, "error");
@@ -105,6 +114,24 @@ function Journal() {
         </section>
       )}
 
+      {allEntries.length > 0 && (
+        <section className="mood-tracker" aria-label="Mood tracker">
+          <div className="mood-tracker__head">
+            <span className="mood-tracker__title">Your mood tracker</span>
+            {topMood.count > 0 && <span className="mood-tracker__top">Mostly {topMood.mood} ♡</span>}
+          </div>
+          <div className="mood-tracker__bars">
+            {moodCounts.map(({ mood: m, count }) => (
+              <button key={m} type="button" className={`mood-bar ${mood === m ? "mood-bar--active" : ""}`} aria-pressed={mood === m} onClick={() => setMood(mood === m ? "All" : m)} title={`${count} ${count === 1 ? "entry" : "entries"}`}>
+                <span className="mood-bar__fill" style={{ height: `${Math.max(6, (count / maxMood) * 100)}%` }} />
+                <span className="mood-bar__emoji">{m.split(" ")[0]}</span>
+                <span className="mood-bar__count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="search-toolbar">
         <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, place or story..." aria-label="Search journal" />
         <select value={mood} onChange={(event) => setMood(event.target.value)} aria-label="Filter by mood">
@@ -121,7 +148,7 @@ function Journal() {
           <div className="journal-list-panel">
             <div className="journal-section-heading"><div><span>YOUR STORIES</span><h2>{filtersActive ? "Matching entries" : "Recent entries"}</h2></div></div>
             {entries.length === 0 ? (
-              <p className="status-message">{filtersActive ? "No entries match your search." : "Your journal is empty. Start writing your first entry."}</p>
+              <EmptyState emoji={filtersActive ? "🔍" : "📖"} title={filtersActive ? "No entries match" : "Your diary is waiting"} text={filtersActive ? "Try a different search or mood." : "Write your first entry — how did today feel?"} />
             ) : (
               <div className="journal-list">
                 {entries.map((entry, index) => (

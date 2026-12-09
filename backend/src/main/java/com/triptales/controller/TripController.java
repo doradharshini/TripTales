@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -24,6 +25,9 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/trips")
 public class TripController {
 
+    public record FavoriteRequest(Boolean favorite) {
+    }
+
     private final TripService tripService;
 
     public TripController(TripService tripService) {
@@ -40,9 +44,10 @@ public class TripController {
     public ResponseEntity<List<Trip>> getTrips(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String sort
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false, defaultValue = "false") boolean favorite
     ) {
-        return ResponseEntity.ok(tripService.getTrips(search, status, sort));
+        return ResponseEntity.ok(tripService.getTrips(search, status, sort, favorite));
     }
 
     @GetMapping("/{id}")
@@ -55,6 +60,12 @@ public class TripController {
     @PutMapping("/{id}")
     public ResponseEntity<Trip> updateTrip(@PathVariable Long id, @Valid @RequestBody Trip trip) {
         return ResponseEntity.ok(tripService.updateTrip(id, trip));
+    }
+
+    /** PATCH {"favorite": true} hearts / un-hearts a trip. */
+    @PatchMapping("/{id}/favorite")
+    public ResponseEntity<Trip> setFavorite(@PathVariable Long id, @RequestBody FavoriteRequest request) {
+        return ResponseEntity.ok(tripService.setFavorite(id, Boolean.TRUE.equals(request.favorite())));
     }
 
     @DeleteMapping("/{id}")

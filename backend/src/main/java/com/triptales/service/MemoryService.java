@@ -19,10 +19,11 @@ public class MemoryService {
     }
 
     /** @param search matches title, location or description */
-    public List<Memory> getMemories(String search) {
+    public List<Memory> getMemories(String search, boolean favoritesOnly) {
         String query = search == null ? "" : search.trim().toLowerCase();
 
         return memoryRepository.findAllByOrderByDateDescCreatedAtDesc().stream()
+                .filter(m -> !favoritesOnly || m.getFavorite())
                 .filter(m -> query.isEmpty()
                         || (m.getTitle() + " " + m.getLocation() + " "
                         + (m.getDescription() == null ? "" : m.getDescription()))
@@ -32,7 +33,15 @@ public class MemoryService {
 
     public Memory createMemory(Memory memory) {
         memory.setId(null);
+        memory.setFavorite(false);
         memory.setCreatedAt(LocalDateTime.now());
+        return memoryRepository.save(memory);
+    }
+
+    public Memory setFavorite(Long id, boolean favorite) {
+        Memory memory = memoryRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Memory not found with id: " + id));
+        memory.setFavorite(favorite);
         return memoryRepository.save(memory);
     }
 

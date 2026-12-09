@@ -45,6 +45,8 @@ public class Trip {
 
     private String status;
 
+    private Boolean favorite = false;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -121,6 +123,14 @@ public class Trip {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public boolean getFavorite() {
+        return Boolean.TRUE.equals(favorite);
+    }
+
+    public void setFavorite(Boolean favorite) {
+        this.favorite = favorite;
     }
 
     public LocalDateTime getCreatedAt() {

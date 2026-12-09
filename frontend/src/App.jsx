@@ -3,12 +3,16 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-do
 
 import Navbar from "./components/NavBar";
 import { ToastProvider } from "./components/Toast";
-import { SkeletonRows } from "./components/LoadState";
+import { ThemeProvider } from "./theme/ThemeContext";
+import BowLoader from "./components/BowLoader";
+import EmptyState from "./components/EmptyState";
+import Onboarding from "./components/Onboarding";
 
 import Home from "./pages/Home";
 import MyTrips from "./pages/MyTrips";
 
 import "./App.css";
+import "./components/Extras.css";
 
 // Less-visited pages load on demand so the first paint is fast.
 const CreateTrip = lazy(() => import("./pages/CreateTrip"));
@@ -16,6 +20,7 @@ const TripDetails = lazy(() => import("./pages/TripDetails"));
 const MemoryGram = lazy(() => import("./pages/MemoryGram"));
 const Journal = lazy(() => import("./pages/Journal"));
 const Timeline = lazy(() => import("./pages/Timeline"));
+const Wishlist = lazy(() => import("./pages/Wishlist"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -28,21 +33,21 @@ function ScrollToTop() {
 function NotFound() {
   return (
     <main style={{ padding: "140px 7% 60px", minHeight: "70vh" }}>
-      <div className="status-message">
-        <h1 style={{ fontFamily: "Playfair Display, Georgia, serif" }}>Page not found</h1>
-        <p>That page doesn't exist.</p>
-        <Link className="retry-button" to="/">Back to home</Link>
-      </div>
+      <EmptyState emoji="🧸" title="Oops, lost in the clouds!" text="We couldn't find that page — let's get you back on the trail.">
+        <Link className="primary-button" to="/">Back to home 🎀</Link>
+      </EmptyState>
     </main>
   );
 }
 
 function AppLayout() {
+  const { pathname } = useLocation();
   return (
     <div className="app-shell">
+      {pathname === "/" && <Onboarding />}
       <Navbar />
       <div className="internal-content">
-        <Suspense fallback={<main style={{ padding: "120px 7% 60px" }}><SkeletonRows /></main>}>
+        <Suspense fallback={<main style={{ padding: "120px 7% 60px" }}><BowLoader /></main>}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/trips" element={<MyTrips />} />
@@ -52,6 +57,7 @@ function AppLayout() {
             <Route path="/memorygram" element={<MemoryGram />} />
             <Route path="/journal" element={<Journal />} />
             <Route path="/timeline" element={<Timeline />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
@@ -63,10 +69,12 @@ function AppLayout() {
 function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <ScrollToTop />
-        <AppLayout />
-      </ToastProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <ScrollToTop />
+          <AppLayout />
+        </ToastProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

@@ -2,15 +2,28 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
+  addPackingItem,
   createExpense,
   createItineraryItem,
   deleteExpense,
   deleteItineraryItem,
+  deleteOutfit,
+  deletePackingItem,
   deleteTrip,
   getExpenses,
   getItineraryItems,
+  getOutfits,
+  getPackingItems,
   getTripById,
+  saveOutfit,
+  setPackingItemPacked,
+  setTripFavorite,
 } from "../services/tripApi";
+import { compressImage } from "../lib/image";
+import { tripCountdown } from "../lib/countdown";
+import FavoriteButton from "../components/FavoriteButton";
+import EmptyState from "../components/EmptyState";
+import BowLoader from "../components/BowLoader";
 import { useApiData } from "../hooks/useApiData";
 import { useToast } from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -18,6 +31,14 @@ import { ErrorState, SkeletonRows } from "../components/LoadState";
 import "./TripDetails.css";
 
 const CATEGORIES = ["Stay", "Food", "Transport", "Activities", "Shopping", "Other"];
+const PACK_CATEGORIES = ["Clothes", "Skincare", "Makeup", "Accessories", "Electronics", "Documents", "Other"];
+const PACK_EMOJI = { Clothes: "👗", Skincare: "🧴", Makeup: "💄", Accessories: "🕶️", Electronics: "🔌", Documents: "🪪", Other: "✨" };
+const STARTER_LIST = [
+  ["Tops & tees", "Clothes"], ["Dresses", "Clothes"], ["Comfy walking shoes", "Clothes"], ["Pyjamas", "Clothes"],
+  ["Sunscreen", "Skincare"], ["Moisturiser", "Skincare"], ["Lip balm", "Skincare"],
+  ["Makeup pouch", "Makeup"], ["Sunglasses", "Accessories"], ["Hair accessories", "Accessories"],
+  ["Phone charger", "Electronics"], ["Power bank", "Electronics"], ["ID & tickets", "Documents"],
+];
 const emptyActivity = { dayNumber: 1, title: "", location: "", startTime: "", endTime: "", description: "" };
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyExpense = () => ({ title: "", category: "Food", amount: "", date: today() });
@@ -45,17 +66,34 @@ function TripDetails() {
   const tripState = useApiData((signal) => getTripById(id, signal), [id], null);
   const itineraryState = useApiData((signal) => getItineraryItems(id, signal), [id]);
   const expenseState = useApiData((signal) => getExpenses(id, signal), [id]);
+  const packingState = useApiData((signal) => getPackingItems(id, signal), [id]);
+  const outfitState = useApiData((signal) => getOutfits(id, signal), [id]);
+  const [packForm, setPackForm] = useState({ name: "", category: "Clothes" });
+  const [outfitDay, setOutfitDay] = useState(null);
+  const [outfitForm, setOutfitForm] = useState({ description: "", image: "" });
+  const [isImageBusy, setIsImageBusy] = useState(false);
 
   const trip = tripState.data;
   const itinerary = itineraryState.data;
   const expenses = expenseState.data;
+  const packing = packingState.data;
+  const outfits = outfitState.data;
 
   const groupedItinerary = useMemo(() => {
     const groups = {};
     itinerary.forEach((item) => (groups[item.dayNumber] ||= []).push(item));
+    outfits.forEach((outfit) => (groups[outfit.dayNumber] ||= []));
     return Object.entries(groups).sort(([a], [b]) => Number(a) - Number(b))
       .map(([day, items]) => [day, [...items].sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""))]);
-  }, [itinerary]);
+  }, [itinerary, outfits]);
+
+  const packingGroups = useMemo(() => {
+    const groups = {};
+    packing.forEach((item) => (groups[item.category || "Other"] ||= []).push(item));
+    return Object.entries(groups).sort(([a], [b]) => PACK_CATEGORIES.indexOf(a) - PACK_CATEGORIES.indexOf(b));
+  }, [packing]);
+  const packedCount = packing.filter((item) => item.packed).length;
+  const packedPercent = packing.length ? Math.round((packedCount / packing.length) * 100) : 0;
 
   const spent = expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
   const byCategory = useMemo(() => {
@@ -133,6 +171,114 @@ function TripDetails() {
     }
   };
 
+  const toggleFavorite = async () => {
+    const next = !trip.favorite;
+    tripState.setData((current) => ({ ...current, favorite: next }));
+    try {
+      await setTripFavorite(id, next);
+      toast(next ? "Added to favourites" : "Removed from favourites");
+    } catch (favError) {
+      tripState.setData((current) => ({ ...current, favorite: !next }));
+      toast(favError.message, "error");
+    }
+  };
+
+  const submitPacking = async (event) => {
+    event.preventDefault();
+    if (!packForm.name.trim()) return;
+    try {
+      setIsSaving(true);
+      const saved = await addPackingItem(id, { name: packForm.name.trim(), category: packForm.category });
+      packingState.setData((current) => [...current, saved]);
+      setPackForm((form) => ({ ...form, name: "" }));
+    } catch (packError) {
+      toast(packError.message, "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const addStarterList = async () => {
+    try {
+      setIsSaving(true);
+      const saved = await Promise.all(STARTER_LIST.map(([name, category]) => addPackingItem(id, { name, category })));
+      packingState.setData((current) => [...current, ...saved].sort((a, b) => a.id - b.id));
+      toast("Starter list added");
+    } catch (packError) {
+      toast(packError.message, "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const togglePacked = async (item) => {
+    const next = !item.packed;
+    packingState.setData((current) => current.map((i) => (i.id === item.id ? { ...i, packed: next } : i)));
+    try {
+      await setPackingItemPacked(id, item.id, next);
+    } catch (packError) {
+      packingState.setData((current) => current.map((i) => (i.id === item.id ? { ...i, packed: item.packed } : i)));
+      toast(packError.message, "error");
+    }
+  };
+
+  const removePacking = async (item) => {
+    try {
+      await deletePackingItem(id, item.id);
+      packingState.setData((current) => current.filter((i) => i.id !== item.id));
+    } catch (packError) {
+      toast(packError.message, "error");
+    }
+  };
+
+  const openOutfit = (day) => {
+    const existing = outfits.find((o) => o.dayNumber === Number(day));
+    setOutfitForm({ description: existing?.description || "", image: existing?.image || "" });
+    setFormError("");
+    setOutfitDay(Number(day));
+  };
+
+  const closeOutfit = () => {
+    if (!isSaving) setOutfitDay(null);
+  };
+
+  const pickOutfitPhoto = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      setIsImageBusy(true);
+      setFormError("");
+      const image = await compressImage(file, 800, 0.75);
+      setOutfitForm((form) => ({ ...form, image }));
+    } catch (imageError) {
+      setFormError(imageError.message);
+    } finally {
+      setIsImageBusy(false);
+    }
+  };
+
+  const submitOutfit = async (event) => {
+    event.preventDefault();
+    if (!outfitForm.description.trim() && !outfitForm.image) return setFormError("Add a note or a photo for the outfit.");
+    try {
+      setIsSaving(true);
+      const saved = await saveOutfit(id, outfitDay, { description: outfitForm.description.trim(), image: outfitForm.image });
+      outfitState.setData((current) => [...current.filter((o) => o.dayNumber !== outfitDay), saved].sort((a, b) => a.dayNumber - b.dayNumber));
+      toast("Outfit saved");
+      setOutfitDay(null);
+    } catch (saveError) {
+      setFormError(saveError.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const removeOutfit = (day) => askDelete("Remove this outfit?", `Day ${day}'s outfit plan will be removed.`, async () => {
+    await deleteOutfit(id, day);
+    outfitState.setData((current) => current.filter((o) => o.dayNumber !== day));
+    toast("Outfit removed");
+  });
+
   const removeActivity = (activity) => askDelete("Delete activity?", `"${activity.title}" will be removed from the itinerary.`, async () => {
     await deleteItineraryItem(id, activity.id);
     itineraryState.setData((current) => current.filter((item) => item.id !== activity.id));
@@ -152,7 +298,7 @@ function TripDetails() {
   });
 
   if (tripState.isLoading) {
-    return <main className="trip-details-page"><SkeletonRows count={3} /></main>;
+    return <main className="trip-details-page"><BowLoader text="Packing your trip…" /></main>;
   }
 
   if (tripState.error || !trip) {
@@ -165,6 +311,7 @@ function TripDetails() {
   }
 
   const budget = Number(trip.budget || 0);
+  const countdown = tripCountdown(trip);
   const budgetPercent = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const overBudget = budget > 0 && spent > budget;
 
@@ -176,6 +323,7 @@ function TripDetails() {
           <div className="trip-hero-main">
             <div>
               <span className="trip-status-badge">{trip.status}</span>
+              {countdown && <span className={`countdown-chip countdown-chip--hero`}>⏳ {countdown.label}</span>}
               <h1>{trip.tripName}</h1>
               <div className="trip-hero-meta">
                 <span>📍 {trip.destination}</span>
@@ -183,6 +331,8 @@ function TripDetails() {
               </div>
             </div>
             <div className="trip-hero-actions">
+              <FavoriteButton active={trip.favorite} label={trip.tripName} onToggle={toggleFavorite} className="heart-button--hero" />
+              <button className="hero-action" type="button" onClick={() => window.print()}>🖨 Save as PDF</button>
               <Link className="hero-action" to={`/trip/${id}/edit`}>✎ Edit</Link>
               <button className="hero-action hero-action--danger" type="button" onClick={removeTrip}>🗑 Delete</button>
             </div>
@@ -202,6 +352,7 @@ function TripDetails() {
           {[
             ["overview", "📋 Overview", null],
             ["itinerary", "🗺️ Itinerary", itinerary.length],
+            ["packing", "🧳 Packing", packing.length],
             ["expenses", "💰 Expenses", expenses.length],
           ].map(([key, label, count]) => (
             <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={activeTab === key ? "active" : ""} onClick={() => setActiveTab(key)}>
@@ -236,13 +387,10 @@ function TripDetails() {
             </div>
             {itineraryState.error && <ErrorState message={itineraryState.error} onRetry={itineraryState.reload} />}
             {itineraryState.isLoading && <SkeletonRows count={2} />}
-            {!itineraryState.isLoading && !itineraryState.error && itinerary.length === 0 && (
-              <div className="empty-itinerary">
-                <div className="empty-itinerary-icon">🗺️</div>
-                <h3>Your itinerary is empty</h3>
-                <p>Start planning your adventure by adding your first activity.</p>
+            {!itineraryState.isLoading && !itineraryState.error && groupedItinerary.length === 0 && (
+              <EmptyState emoji="🗺️" title="Your itinerary is empty" text="Start planning your adventure by adding your first activity.">
                 <button className="primary-button" type="button" onClick={() => openModal("activity")}>+ Add Your First Activity</button>
-              </div>
+              </EmptyState>
             )}
             {groupedItinerary.length > 0 && (
               <div className="itinerary-list">
@@ -254,6 +402,21 @@ function TripDetails() {
                         <span>DAY {day}</span>
                         <h3>{new Date(new Date(trip.startDate).getTime() + (day - 1) * 86400000).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</h3>
                       </div>
+                    </div>
+                    <div className="outfit-row">
+                      {(() => {
+                        const outfit = outfits.find((o) => o.dayNumber === Number(day));
+                        return outfit ? (
+                          <div className="outfit-card">
+                            {outfit.image && <img src={outfit.image} alt={`Outfit for day ${day}`} />}
+                            <div><span className="outfit-card__label">👗 Today's outfit</span><p>{outfit.description || "Outfit photo"}</p></div>
+                            <div className="outfit-card__actions">
+                              <button className="ghost-button" type="button" onClick={() => openOutfit(day)}>Edit</button>
+                              <button className="row-delete" type="button" aria-label={`Remove outfit for day ${day}`} onClick={() => removeOutfit(Number(day))}>×</button>
+                            </div>
+                          </div>
+                        ) : <button className="outfit-add" type="button" onClick={() => openOutfit(day)}>👗 + Plan outfit</button>;
+                      })()}
                     </div>
                     <div className="activity-list">
                       {activities.map((activity) => (
@@ -279,6 +442,50 @@ function TripDetails() {
           </section>
         )}
 
+        {activeTab === "packing" && (
+          <section className="trip-panel">
+            <div className="panel-heading itinerary-heading">
+              <div><span className="panel-label">GET READY</span><h2>Packing list</h2><p>Tick things off as you pack.</p></div>
+              {!packingState.isLoading && packing.length === 0 && <button className="secondary-button" type="button" onClick={addStarterList} disabled={isSaving}>✨ Add a starter list</button>}
+            </div>
+            {packingState.error && <ErrorState message={packingState.error} onRetry={packingState.reload} />}
+            {packingState.isLoading && <SkeletonRows count={2} />}
+            {!packingState.isLoading && !packingState.error && (
+              <>
+                <form className="packing-add" onSubmit={submitPacking}>
+                  <input value={packForm.name} onChange={(e) => setPackForm({ ...packForm, name: e.target.value })} placeholder="Add an item… e.g. Sunscreen" aria-label="Item name" />
+                  <select value={packForm.category} onChange={(e) => setPackForm({ ...packForm, category: e.target.value })} aria-label="Category">{PACK_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+                  <button className="primary-button" type="submit" disabled={isSaving}>+ Add</button>
+                </form>
+                {packing.length === 0 ? (
+                  <EmptyState emoji="🧳" title="Nothing packed yet" text="Add items one by one, or start from a ready-made list." />
+                ) : (
+                  <>
+                    <div className="budget-card">
+                      <div className="budget-card__top"><span>{packedCount} of {packing.length} packed</span><span>{packedPercent}%</span></div>
+                      <div className="budget-bar"><div className="budget-bar__fill" style={{ width: `${packedPercent}%` }} /></div>
+                      {packedCount === packing.length && <small>All packed — have the best trip! 🎀</small>}
+                    </div>
+                    {packingGroups.map(([category, items]) => (
+                      <div className="packing-group" key={category}>
+                        <h3>{PACK_EMOJI[category] || "✨"} {category}</h3>
+                        <ul className="packing-list">
+                          {items.map((item) => (
+                            <li key={item.id}>
+                              <label><input type="checkbox" checked={item.packed} onChange={() => togglePacked(item)} /><span className={item.packed ? "packed" : ""}>{item.name}</span></label>
+                              <button className="row-delete" type="button" aria-label={`Delete ${item.name}`} onClick={() => removePacking(item)}>×</button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
         {activeTab === "expenses" && (
           <section className="trip-panel">
             <div className="panel-heading itinerary-heading">
@@ -299,7 +506,7 @@ function TripDetails() {
                   {byCategory.length > 0 && <div className="category-chips">{byCategory.map(([name, total]) => <span key={name}>{name} · {money(total)}</span>)}</div>}
                 </div>
                 {expenses.length === 0 ? (
-                  <div className="empty-itinerary"><div className="empty-itinerary-icon">💰</div><h3>No expenses yet</h3><p>Add what you spend and keep an eye on your budget.</p></div>
+                  <EmptyState emoji="💸" title="No expenses yet" text="Add what you spend and keep an eye on your budget." />
                 ) : (
                   <ul className="expense-list">
                     {expenses.map((expense) => (
@@ -367,7 +574,50 @@ function TripDetails() {
         </div>
       )}
 
+      {outfitDay !== null && (
+        <div className="modal-backdrop" onClick={closeOutfit}>
+          <div className="activity-modal" role="dialog" aria-modal="true" aria-label="Plan outfit" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div><span className="panel-label">DAY {outfitDay}</span><h2>Plan your outfit</h2><p>A note, a photo, or both.</p></div>
+              <button className="modal-close" onClick={closeOutfit} type="button" aria-label="Close">×</button>
+            </div>
+            <form className="activity-form" onSubmit={submitOutfit} noValidate>
+              <div className="outfit-upload">
+                {outfitForm.image ? <img src={outfitForm.image} alt="Outfit preview" /> : <span>👗</span>}
+                <label className="ghost-button" htmlFor="outfit-photo">{isImageBusy ? "Preparing…" : outfitForm.image ? "Change photo" : "+ Add photo"}<input id="outfit-photo" type="file" accept="image/*" onChange={pickOutfitPhoto} hidden /></label>
+              </div>
+              <div className="form-group full"><label htmlFor="outfit-note">Outfit note</label><textarea id="outfit-note" rows="3" maxLength="500" placeholder="White sundress, straw hat and sandals…" value={outfitForm.description} onChange={(e) => setOutfitForm({ ...outfitForm, description: e.target.value })} /></div>
+              {formError && <p className="inline-error" role="alert">⚠️ {formError}</p>}
+              <div className="modal-actions">
+                <button type="button" className="secondary-button" onClick={closeOutfit} disabled={isSaving}>Cancel</button>
+                <button type="submit" className="primary-button" disabled={isSaving || isImageBusy}>{isSaving ? "Saving..." : "Save outfit"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {confirm && <ConfirmDialog title={confirm.title} message={confirm.message} busy={isDeleting} onConfirm={runConfirmed} onCancel={() => setConfirm(null)} />}
+
+      <section className="print-sheet" aria-hidden="true">
+        <h1>{trip.tripName}</h1>
+        <p className="print-sheet__meta">📍 {trip.destination} · 📅 {trip.startDate} → {trip.endDate} · {dayCount(trip)} day{dayCount(trip) > 1 ? "s" : ""}{budget ? ` · Budget ${money(budget)}` : ""}</p>
+        {trip.description && <p className="print-sheet__story">{trip.description}</p>}
+        <h2>Itinerary</h2>
+        {groupedItinerary.length === 0 ? <p>No activities planned yet.</p> : groupedItinerary.map(([day, activities]) => {
+          const outfit = outfits.find((o) => o.dayNumber === Number(day));
+          return (
+            <div className="print-day" key={day}>
+              <h3>Day {day}</h3>
+              {outfit && <p className="print-outfit">👗 {outfit.description || "Outfit planned"}</p>}
+              <ul>{activities.map((a) => <li key={a.id}><b>{a.startTime || "—"}</b> {a.title}{a.location ? ` — ${a.location}` : ""}</li>)}</ul>
+            </div>
+          );
+        })}
+        {packing.length > 0 && (<><h2>Packing list ({packedCount}/{packing.length})</h2><ul className="print-columns">{packing.map((i) => <li key={i.id}>{i.packed ? "☑" : "☐"} {i.name}</li>)}</ul></>)}
+        {expenses.length > 0 && (<><h2>Expenses — {money(spent)}</h2><ul>{expenses.map((e) => <li key={e.id}>{e.title} ({e.category || "Other"}): {money(e.amount)}</li>)}</ul></>)}
+        <p className="print-sheet__footer">Made with TripTales 🎀</p>
+      </section>
     </main>
   );
 }

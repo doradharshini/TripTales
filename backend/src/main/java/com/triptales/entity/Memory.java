@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "memories")
@@ -38,6 +39,15 @@ public class Memory {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    private Boolean favorite = false;
+
+    @Size(max = 16)
+    private String sticker;
+
+    @Size(max = 24)
+    @Column(name = "image_filter")
+    private String imageFilter;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -91,6 +101,30 @@ public class Memory {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public boolean getFavorite() {
+        return Boolean.TRUE.equals(favorite);
+    }
+
+    public void setFavorite(Boolean favorite) {
+        this.favorite = favorite;
+    }
+
+    public String getSticker() {
+        return sticker;
+    }
+
+    public void setSticker(String sticker) {
+        this.sticker = sticker;
+    }
+
+    public String getImageFilter() {
+        return imageFilter;
+    }
+
+    public void setImageFilter(String imageFilter) {
+        this.imageFilter = imageFilter;
     }
 
     public LocalDateTime getCreatedAt() {
